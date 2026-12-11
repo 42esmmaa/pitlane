@@ -5,6 +5,9 @@ export function ticketHistory(ticket: Ticket): TicketEvent[] {
   const entries: TicketEvent[] = [{
     id: 'legacy-created', at: ticket.createdAt, kind: 'change', label: 'Ticket created', detail: ticket.requester,
   }]
+  if (ticket.firstResponseAt) {
+    entries.push({ id: 'legacy-response', at: ticket.firstResponseAt, kind: 'reply', label: 'First response recorded' })
+  }
   if (ticket.resolvedAt) {
     entries.push({ id: 'legacy-resolved', at: ticket.resolvedAt, kind: 'resolution', label: 'Resolution recorded' })
   }
@@ -13,10 +16,10 @@ export function ticketHistory(ticket: Ticket): TicketEvent[] {
       id: 'legacy-note', at: ticket.resolvedAt || ticket.createdAt, kind: 'note', label: 'Imported work notes', detail: ticket.notes,
     })
   }
-  return entries
+  return entries.sort((a, b) => a.at.localeCompare(b.at))
 }
 
-export function recordTicketUpdate(ticket: Ticket, previous: Ticket | undefined, at: string, note: string): Ticket {
+export function recordTicketUpdate(ticket: Ticket, previous: Ticket | undefined, at: string, note: string, visibility: 'internal' | 'public' = 'internal'): Ticket {
   const history = previous ? [...ticketHistory(previous)] : []
   const add = (kind: TicketEvent['kind'], label: string, detail?: string) =>
     history.push({ id: crypto.randomUUID(), at, kind, label, detail })
@@ -40,10 +43,24 @@ export function recordTicketUpdate(ticket: Ticket, previous: Ticket | undefined,
       add('change', 'Linked device changed', `${previous.assetId || 'No device'} → ${ticket.assetId || 'No device'}`)
     }
     if (ticket.title !== previous.title || ticket.description !== previous.description ||
-        ticket.requester !== previous.requester || ticket.category !== previous.category) {
+        ticket.requester !== previous.requester || ticket.category !== previous.category || ticket.type !== previous.type) {
       add('change', 'Ticket details updated')
     }
   }
-  if (note.trim()) add('note', 'Work note added', note.trim())
-  return { ...ticket, notes: '', history }
+  const reply = Boolean(note.trim()) && visibility === 'public'
+  if (note.trim()) add(reply ? 'reply' : 'note', reply ? 'Public reply' : 'Work note added', note.trim())
+  return {
+    ...ticket,
+    type: ticket.type ?? 'Incident',
+    firstResponseAt: previous?.firstResponseAt ?? (reply && (!previous || isActive(previous)) ? at : undefined),
+    resolvedAt: isActive(ticket) ? undefined : (previous && !isActive(previous) ? previous.resolvedAt : undefined) ?? at,
+    notes: '',
+    history,
+  }
+}
+
+export function employeeTicket<T extends Ticket>(ticket: T): T {
+  return { ...ticket, notes: '', history: ticketHistory(ticket).filter(event => (
+    event.kind === 'change' || event.kind === 'reply' || event.kind === 'resolution'
+  )) }
 }
