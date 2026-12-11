@@ -8,6 +8,7 @@ export function Badge({ children }: { children: string }) {
     Open: 'blue', 'In Progress': 'blue', 'Waiting for User': 'medium',
     Resolved: 'green', Closed: 'neutral', Available: 'green', Assigned: 'blue',
     Maintenance: 'medium', Retired: 'neutral', Completed: 'green',
+    'On Track': 'blue', 'At Risk': 'medium', Breached: 'critical', 'SLA Met': 'green',
   } as Record<string, string>)[children] ?? 'neutral'
   return <span className={`badge ${tone}`}><i aria-hidden="true" />{children}</span>
 }
