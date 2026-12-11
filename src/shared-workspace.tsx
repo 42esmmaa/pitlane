@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import Keycloak from 'keycloak-js'
 import { LogOut, RefreshCw } from 'lucide-react'
 import { Avatar, Empty, PageHeading } from './components/ui'
+import { KnowledgeBase } from './features/knowledge-base'
 import { ServiceDesk, TicketEditor } from './features/service-desk'
 import { TicketDetail } from './features/ticket-detail'
 import type { Ticket } from './model'
 import { ticketHref } from './routes'
 import type { SharedTicket, WorkspaceUser } from './shared-contract'
+
+const Overview = lazy(() => import('./features/overview'))
 
 const auth = new Keycloak({
   url: import.meta.env.VITE_KEYCLOAK_URL ?? 'http://127.0.0.1:8080',
@@ -44,6 +47,7 @@ export default function SharedWorkspace() {
   const requestId = useRef(0)
   const search = route.split('?')[1]
   const id = /^#service-desk\/([^/]+)$/.exec(route.split('?')[0])?.[1]
+  const knowledge = /^#knowledge-base(?:\/([^/?]+))?$/.exec(route)
   const ticket = tickets.find(item => item.id === id)
   const employee = user?.role === 'employee'
 
@@ -82,16 +86,16 @@ export default function SharedWorkspace() {
     return () => { active = false; window.removeEventListener('hashchange', updateRoute) }
   }, [refresh])
 
-  async function save(draft: Ticket, note: string, existing?: SharedTicket) {
+  async function save(draft: Ticket, note: string, existing?: SharedTicket, visibility: 'internal' | 'public' = 'internal') {
     if (writing.current) throw new Error('Another ticket update is still saving.')
     writing.current = true
     try {
-      const { title, description, category, priority, status, assignee } = draft
-      const fields = { title, description, category }
+      const { title, description, category, type, priority, status, assignee } = draft
+      const fields = { title, description, category, type }
       const saved = existing
         ? await request<SharedTicket>('/tickets/' + existing.id, {
           method: 'PATCH', headers: { 'If-Match': `"${existing.version}"` },
-          body: JSON.stringify({ ...fields, priority, status, assignee, note }),
+          body: JSON.stringify({ ...fields, priority, status, assignee, note, visibility }),
         })
         : await request<SharedTicket>('/tickets', { method: 'POST', body: JSON.stringify(fields) })
       requestId.current++
@@ -117,6 +121,8 @@ export default function SharedWorkspace() {
     <header className="topbar">
       <a className="wordmark" href="#service-desk">PIT<span>LANE</span></a>
       <div className="shared-actions">
+        <a className="button secondary" href="#knowledge-base">Knowledge Base</a>
+        {!employee && <a className="button secondary" href={route === '#overview' ? '#service-desk' : '#overview'}>{route === '#overview' ? 'Service Desk' : 'Overview'}</a>}
         <span className="person"><Avatar name={user.name} />{user.name} · {employee ? 'Employee' : 'IT Operations'}</span>
         <button className="button secondary" onClick={() => void refresh()} disabled={refreshing}><RefreshCw size={15} /> Refresh tickets</button>
         <button className="button secondary" onClick={() => void auth.logout({ redirectUri: location.origin + '/' }).catch(() => setError('Sign-out could not be completed.'))}><LogOut size={15} /> Sign out</button>
@@ -124,10 +130,14 @@ export default function SharedWorkspace() {
     </header>
     <main className="content">
       {error && <div role="alert" className="storage-error">{error}</div>}
-      {refreshing && !tickets.length ? <p role="status">Loading tickets…</p> : id
-        ? <TicketDetail key={id} showAsset={false} ticket={ticket} back={'#service-desk' + (search ? '?' + search : '')}
+      {knowledge ? <KnowledgeBase id={knowledge[1]} /> : refreshing && !tickets.length ? <p role="status">Loading tickets…</p> : !employee && route === '#overview'
+        ? <Suspense fallback={<p role="status">Loading dashboard…</p>}>
+            <PageHeading title="Overview" description="Track shared service desk performance." />
+            <Overview shared data={{ tickets, assets: [], activity: [], onboardings: [] }} />
+          </Suspense>
+        : id ? <TicketDetail key={id} showAsset={false} ticket={ticket} back={'#service-desk' + (search ? '?' + search : '')}
             edit={employee ? undefined : () => { if (ticket) setEditor({ ticket }) }}
-            addNote={employee || !ticket ? undefined : (draft, note) => save(draft, note, ticket)} />
+            addNote={employee || !ticket ? undefined : (draft, note, visibility) => save(draft, note, ticket, visibility)} />
         : <ServiceDesk route={route} tickets={tickets} newTicket={() => setEditor({})}
             query={query} setQuery={setQuery} operator={user.username} employee={employee} />}
     </main>
