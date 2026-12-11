@@ -2,9 +2,9 @@ import { and, desc, eq, sql } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
-import { categories, isActive, priorities, statuses, type Ticket } from '../src/model'
+import { categories, isActive, priorities, statuses, ticketTypes, type Ticket } from '../src/model'
 import type { SharedTicket } from '../src/shared-contract'
-import { recordTicketUpdate } from '../src/ticket-history'
+import { employeeTicket, recordTicketUpdate } from '../src/ticket-history'
 import type { Principal, VerifyToken } from './auth'
 import { tickets } from './schema'
 
@@ -13,6 +13,7 @@ const fields = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(4000),
   category: z.enum(categories),
+  type: z.enum(ticketTypes).optional(),
 })
 const edit = z.strictObject({
   ...fields.shape,
@@ -20,6 +21,7 @@ const edit = z.strictObject({
   status: z.enum(statuses),
   priority: z.enum(priorities),
   note: z.string().trim().max(4000),
+  visibility: z.enum(['internal', 'public']).default('internal'),
 })
 
 function problem(c: Context, status: 400 | 401 | 403 | 404 | 412 | 428 | 500 | 503, title: string) {
@@ -29,8 +31,14 @@ function problem(c: Context, status: 400 | 401 | 403 | 404 | 412 | 428 | 500 | 5
 function serialize(row: typeof tickets.$inferSelect, principal: Principal): SharedTicket {
   const ticket = { ...row.ticket, id: `IT-${row.id}`, version: row.version }
   return principal.role === 'employee'
-    ? { ...ticket, notes: '', history: ticket.history?.filter(event => event.kind !== 'note') }
+    ? employeeTicket(ticket)
     : ticket
+}
+
+function ticketNumber(value: string) {
+  const match = /^IT-([1-9]\d{0,9})$/.exec(value)
+  const id = Number(match?.[1])
+  return Number.isInteger(id) && id <= 2_147_483_647 ? id : undefined
 }
 
 export function createApi(db: Database, verify: VerifyToken) {
@@ -85,10 +93,10 @@ export function createApi(db: Database, verify: VerifyToken) {
 
   app.get('/api/tickets/:id', async c => {
     const principal = c.get('principal')
-    const id = /^IT-(\d{1,9})$/.exec(c.req.param('id'))?.[1]
+    const id = ticketNumber(c.req.param('id'))
     if (!id) return problem(c, 404, 'Ticket not found.')
     const [row] = await db.select().from(tickets).where(and(
-      eq(tickets.id, Number(id)),
+      eq(tickets.id, id),
       principal.role === 'employee' ? eq(tickets.owner, principal.subject) : undefined,
     ))
     if (!row) return problem(c, 404, 'Ticket not found.')
@@ -98,22 +106,21 @@ export function createApi(db: Database, verify: VerifyToken) {
   app.patch('/api/tickets/:id', async c => {
     const principal = c.get('principal')
     if (principal.role === 'employee') return problem(c, 403, 'Only service desk operators can edit tickets.')
-    const id = /^IT-(\d{1,9})$/.exec(c.req.param('id'))?.[1]
+    const id = ticketNumber(c.req.param('id'))
     if (!id) return problem(c, 404, 'Ticket not found.')
     const expected = /^"(\d+)"$/.exec(c.req.header('If-Match') ?? '')?.[1]
     if (!expected) return problem(c, 428, 'A ticket version is required in If-Match.')
     const input = edit.safeParse(await c.req.json().catch(() => undefined))
     if (!input.success) return problem(c, 400, 'The ticket update contains invalid fields.')
-    const [current] = await db.select().from(tickets).where(eq(tickets.id, Number(id)))
+    const [current] = await db.select().from(tickets).where(eq(tickets.id, id))
     if (!current) return problem(c, 404, 'Ticket not found.')
     if (current.version !== Number(expected)) return problem(c, 412, 'The ticket changed. Refresh it before saving again.')
     const previous: Ticket = { ...current.ticket, id: `IT-${id}` }
-    const { note, ...changes } = input.data
+    const { note, visibility, ...changes } = input.data
     const next = { ...previous, ...changes }
     const now = new Date().toISOString()
     if (isActive(previous) && !isActive(next) && !note) return problem(c, 400, 'A resolution note is required.')
-    next.resolvedAt = isActive(next) ? undefined : previous.resolvedAt || now
-    const { id: _id, ...ticket } = recordTicketUpdate(next, previous, now, note)
+    const { id: _id, ...ticket } = recordTicketUpdate(next, previous, now, note, visibility)
     const [updated] = await db.update(tickets).set({ ticket, version: current.version + 1 })
       .where(and(eq(tickets.id, current.id), eq(tickets.version, current.version))).returning()
     if (!updated) return problem(c, 412, 'The ticket changed. Refresh it before saving again.')

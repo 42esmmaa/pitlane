@@ -23,6 +23,13 @@ test('ticket persistence, ownership, work notes, and optimistic concurrency', as
   const noah = await token('noah', 'agent')
   const admin = await token('admin', 'admin')
   const wrongAudience = await token('maya', 'employee', 'another-api')
+  const wrongIssuer = await new SignJWT({ preferred_username: 'maya', realm_access: { roles: ['employee'] } })
+    .setProtectedHeader({ alg: 'RS256' }).setIssuer('https://other.invalid').setAudience(audience)
+    .setSubject('maya').setExpirationTime('5m').sign(privateKey)
+  const { privateKey: unknownKey } = await generateKeyPair('RS256')
+  const badSignature = await new SignJWT({ preferred_username: 'maya', realm_access: { roles: ['employee'] } })
+    .setProtectedHeader({ alg: 'RS256' }).setIssuer(issuer).setAudience(audience)
+    .setSubject('maya').setExpirationTime('5m').sign(unknownKey)
   const wrongRole = await token('maya', 'viewer')
   const expired = await token('maya', 'employee', audience, Math.floor(Date.now() / 1000) - 60)
 
@@ -41,15 +48,16 @@ test('ticket persistence, ownership, work notes, and optimistic concurrency', as
 
     assert.equal((await request('/health')).status, 200)
     assert.equal((await request('/health/readiness')).status, 200)
-    for (const invalid of [undefined, wrongAudience, wrongRole, expired]) {
+    for (const invalid of [undefined, wrongAudience, wrongIssuer, badSignature, wrongRole, expired]) {
       assert.equal((await request('/api/tickets', invalid)).status, 401)
     }
 
-    const creation = { title: 'VPN fails', description: 'Connection denied', category: 'Network' }
+    const creation = { title: 'VPN fails', description: 'Connection denied', category: 'Network', type: 'Service Request' }
     assert.equal((await request('/api/tickets', maya, 'POST', { ...creation, requester: 'Someone else' })).status, 400)
     const created = await request('/api/tickets', maya, 'POST', creation)
     assert.equal(created.status, 201)
     const ticket: SharedTicket = await created.json()
+    assert.equal(ticket.type, 'Service Request')
     assert.equal(ticket.requester, 'Maya Reed')
     assert.equal(ticket.id, 'IT-1001')
     assert.equal(created.headers.get('etag'), '"1"')
@@ -83,6 +91,15 @@ test('ticket persistence, ownership, work notes, and optimistic concurrency', as
     assert.equal(reloaded.status, 'Open')
     assert.equal(reloaded.resolvedAt, undefined)
     assert.ok(reloaded.history?.some(event => event.kind === 'resolution'))
+    const response = await request(path, noah, 'PATCH', {
+      ...update, status: 'In Progress', note: 'We are investigating.', visibility: 'public',
+    }, 3)
+    assert.equal(response.status, 200)
+    const employeeReloaded: SharedTicket = await (await request(path, maya)).json()
+    assert.ok(employeeReloaded.firstResponseAt)
+    assert.equal(employeeReloaded.history?.find(event => event.kind === 'reply')?.detail, 'We are investigating.')
+    assert.equal(employeeReloaded.history?.some(event => event.kind === 'note'), false)
+    assert.equal((await request('/api/tickets/IT-2147483648', noah)).status, 404)
   } finally {
     await engine.close()
   }
