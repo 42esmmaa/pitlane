@@ -1,9 +1,9 @@
 # Roadmap
 
-The local demo now includes ticket queues, device links from onboarding, and a repeatable reset with browser coverage. The shared workspace has an initial authenticated ticket API with PostgreSQL and event history.
+The local demo now follows the new-hire journey through hardware, onboarding, manual compliance, self-service, and incident resolution. The authenticated workspace supports ticket ownership, agent SLA monitoring, and public replies.
 
-1. **Validate the two-session workflow.** Run the employee-to-agent handoff with IT operators. Collect feedback on roles, assignments, and the details captured at intake.
-2. **Expand shared persistence.** Move asset assignments and onboarding checklists to PostgreSQL. Introduce a directory of assignable agents and make shared dashboard metrics available.
-3. **Expand service operations.** Add public ticket replies, a service catalog, notifications, and SLA reporting.
-4. **Build Knowledge Base and Settings.** Add searchable internal articles and controls for teams, categories, locations, and onboarding templates.
-5. **Connect systems where appropriate.** Evaluate employee directory imports, device management integrations, and provisioning automations after the manual workflows are validated.
+1. **Validate the workflow with users.** Watch a first-time operator use the five-minute demo and confirm the SLA and compliance terminology.
+2. **Expand shared persistence.** Move inventory, assignment history, onboarding, and controls to PostgreSQL. Introduce a directory of assignable agents.
+3. **Strengthen shared service operations.** Add inbound employee replies, notification delivery, calendar and pause rules, and SLA policy history.
+4. **Expand knowledge operations.** Add editing, review and publication workflows, and shared helpfulness reporting.
+5. **Prepare a production pilot.** Establish HTTPS, secret management, backups, audit retention, data privacy requirements, and an independent security review.

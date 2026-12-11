@@ -1,11 +1,16 @@
-# Live demo
+# Five-minute live demo
 
-Allow roughly five minutes. For a repeatable starting point, use **Settings → Reset demo data** and confirm. Use fictional information throughout.
+Use the **Local Demo Workspace** for the full flow. Start on **Overview** after resetting via **Settings → Reset demo data**. Use only fictional information.
 
-1. Open **Overview**. Point out the dashboard metrics and queue. Baseline data includes Maya Reed's partially completed checklist and an available Fieldbook 14 laptop.
-2. Open **IT Assets**, open **AST-021 · Fieldbook 14**, select **Edit device**, and choose **Maya Reed**. Status changes automatically to **Assigned**. Save and confirm the assignment on the device page.
-3. Open **Onboarding**. Under **Maya Reed**, verify that **Prepare laptop** links to **AST-021**, then check **Prepare laptop**, **Assign software licenses**, **Configure email access**, **Configure VPN access**, and **Complete security briefing**. The account task is already checked. Confirm **6 / 6** and **Completed**.
-4. Open **Service Desk** and select **New ticket**. Enter **VPN fails on first sign-in** with requester **Maya Reed** and category **Network**. For the description, use “Maya gets an access denied message on her assigned laptop when connecting from home.” Create the ticket.
-5. The ticket detail page opens on creation. Select **Edit ticket**, set priority to **High**, assign **Noah Chen**, select **AST-021** as the linked device, and move it to **In Progress**. Save and review the timeline. From **Linked device**, open the device record and use its **Linked tickets** list to return.
-6. Add a work note such as “Asked Maya to retry the connection.” Edit the ticket, choose **Resolved**, and enter “Updated VPN group membership and reissued the configuration. Maya confirmed the connection.” as the resolution note. Save and reload the direct ticket URL to verify both notes and the status history.
-7. Return to **Overview** to show the availability and onboarding counts, the ticket's removal from the priority queue, and the activity trail.
+| Time | Show | Explain |
+|---|---|---|
+| 0:00–0:40 | Open Maya’s **Onboarding** card and show that **Prepare laptop** is blocked. Go to **IT Assets → AST-021 → Edit device** and assign Maya Reed. | The checklist depends on the device assignment. |
+| 0:40–1:25 | Return to Maya’s checklist and check the remaining five tasks. Expand **Compliance readiness** and confirm MFA and device encryption as demo controls. | Setup progress and compliance readiness are separate. A person and time are recorded for each confirmation. |
+| 1:25–2:15 | **Switch to demo employee**. Open **Knowledge Base**, search for `VPN`, open the troubleshooting article, then visit **My requests → New ticket**. Enter `VPN fails on first sign-in`, category **Network**, and a short access-denied description. Leave the type at **Incident**. | The article provides a self-service path and reappears as a suggestion at intake. |
+| 2:15–3:25 | **Switch to demo IT agent → Service Desk**. Open Maya’s ticket. Set priority to **High**, assign **Noah Chen** and link **AST-021**. Move it to **In Progress**. Show the response and resolution deadlines and the SLA state. | The High target is two hours for response and eight hours for resolution, measured from creation. |
+| 3:25–4:25 | Select **Public reply** in the ticket timeline and send “We are checking your VPN access.” Then edit the ticket to **Resolved** and add a resolution note. | The first public reply stamps response time. The resolution note is internal. The SLA panel shows both outcomes. |
+| 4:25–5:00 | Return to **Overview**. Point out ticket volume, SLA compliance, recent activity, and removal from the priority queue. | The dashboard derives its metrics from the same operational records. |
+
+## Optional Shared Workspace follow-up
+
+Use separate Keycloak browser sessions for Maya and Noah. Repeat intake, triage, public reply and resolution. Maya refreshes her tickets and sees the public reply and resolved status. Her view omits the private note. Shared Workspace does not provide the device, onboarding, or compliance steps.
