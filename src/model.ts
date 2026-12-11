@@ -6,6 +6,14 @@ export const technicians = ['Alex Morgan', 'Noah Chen', 'Samira Vogel']
 export const employees = ['Maya Reed', 'Jordan Ellis', 'Taylor Quinn', 'Riley Park', 'Casey Brooks']
 export const taskNames = ['Create user account', 'Prepare laptop', 'Assign software licenses', 'Configure email access', 'Configure VPN access', 'Complete security briefing']
 
+export type TicketEvent = {
+  id: string
+  at: string
+  label: string
+  detail?: string
+  kind: 'change' | 'note' | 'resolution'
+}
+
 export type Ticket = {
   id: string
   title: string
@@ -18,6 +26,8 @@ export type Ticket = {
   createdAt: string
   resolvedAt?: string
   notes: string
+  history?: TicketEvent[]
+  assetId?: string
 }
 
 export type Asset = {
