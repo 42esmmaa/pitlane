@@ -1,9 +1,15 @@
 export const statuses = ['Open', 'In Progress', 'Waiting for User', 'Resolved', 'Closed'] as const
+export const ticketTypes = ['Incident', 'Service Request'] as const
 export const priorities = ['Low', 'Medium', 'High', 'Critical'] as const
 export const categories = ['Hardware', 'Software', 'Network', 'Access Management', 'Security', 'General Support'] as const
+export const deviceTypes = ['Laptop', 'Monitor', 'Dock', 'Headset', 'Desktop', 'Other'] as const
 export const assetStatuses = ['Available', 'Assigned', 'Maintenance', 'Retired'] as const
 export const technicians = ['Alex Morgan', 'Noah Chen', 'Samira Vogel']
 export const employees = ['Maya Reed', 'Jordan Ellis', 'Taylor Quinn', 'Riley Park', 'Casey Brooks']
+export const complianceControls = [
+  'Multi-factor authentication configured', 'Device encryption verified', 'Endpoint protection verified',
+  'Security briefing completed', 'Access permissions reviewed', 'Software licenses assigned',
+] as const
 export const taskNames = ['Create user account', 'Prepare laptop', 'Assign software licenses', 'Configure email access', 'Configure VPN access', 'Complete security briefing']
 
 export type TicketEvent = {
@@ -11,7 +17,7 @@ export type TicketEvent = {
   at: string
   label: string
   detail?: string
-  kind: 'change' | 'note' | 'resolution'
+  kind: 'change' | 'note' | 'reply' | 'resolution'
 }
 
 export type Ticket = {
@@ -24,6 +30,8 @@ export type Ticket = {
   priority: typeof priorities[number]
   category: typeof categories[number]
   createdAt: string
+  type?: typeof ticketTypes[number]
+  firstResponseAt?: string
   resolvedAt?: string
   notes: string
   history?: TicketEvent[]
@@ -37,6 +45,8 @@ export type Asset = {
   employee: string
   status: typeof assetStatuses[number]
   location: string
+  serial?: string
+  history?: { at: string; from: string; to: string }[]
 }
 
 export type Onboarding = {
@@ -46,6 +56,8 @@ export type Onboarding = {
   team: string
   startDate: string
   tasks: boolean[]
+  requiresLaptop?: boolean
+  controls?: Record<string, { by: string; at: string }>
 }
 
 export type Activity = { id: string; label: string; detail: string; at: string; kind: 'ticket' | 'asset' | 'onboarding' }

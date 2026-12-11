@@ -23,6 +23,8 @@ export function createDemo(): DemoState {
   const tickets = cases.map(([title, category, priority, status, requester, assignee, age], index) => {
     const resolved = status === 'Resolved' || status === 'Closed'
     return {
+      type: (index === 4 || index === 6 || index === 10 ? 'Service Request' : 'Incident') as Ticket['type'],
+      firstResponseAt: resolved || status === 'In Progress' || status === 'Waiting for User' ? hoursAgo(age - 0.25) : undefined,
       id: `IT-${1042 - index}`, title, category, priority, status, requester, assignee,
       description: `${requester} reported: ${title}. Follow up with the requester to confirm the impact and verify the outcome.`,
       createdAt: hoursAgo(age), resolvedAt: resolved ? hoursAgo(age - (index - 4)) : undefined,
@@ -40,10 +42,11 @@ export function createDemo(): DemoState {
       { id: 'AST-025', name: 'Fieldbook 14', type: 'Laptop', employee: 'Riley Park', status: 'Assigned', location: 'Hamburg · Floor 1' },
       { id: 'AST-026', name: 'CallPoint Pro', type: 'Headset', employee: '', status: 'Available', location: 'Hamburg · IT stockroom' },
       { id: 'AST-027', name: 'DeskLink USB-C', type: 'Dock', employee: '', status: 'Available', location: 'Berlin · IT stockroom' },
+      { id: 'AST-028', name: 'Fieldbook 14', type: 'Laptop', employee: 'Casey Brooks', status: 'Assigned', location: 'Berlin · Floor 2' },
     ],
     onboardings: [
       { id: 'ONB-001', employee: 'Maya Reed', role: 'Product Designer', team: 'Design', startDate: start(0), tasks: [true, false, false, false, false, false] },
-      { id: 'ONB-002', employee: 'Taylor Quinn', role: 'Operations Analyst', team: 'Operations', startDate: start(-2), tasks: [true, true, true, true, false, false] },
+      { id: 'ONB-002', employee: 'Taylor Quinn', role: 'Operations Analyst', team: 'Operations', requiresLaptop: false, startDate: start(-2), tasks: [true, true, true, true, false, false] },
       { id: 'ONB-003', employee: 'Casey Brooks', role: 'Support Specialist', team: 'Customer Success', startDate: start(-7), tasks: Array<boolean>(6).fill(true) },
     ],
     activity: [

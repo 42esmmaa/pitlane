@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { demoSchema } from './demo-schema'
 import { createDemo } from './demo'
 import type { Activity, DemoState } from './model'
 
@@ -8,8 +9,7 @@ function readDemo(): { data: DemoState; error: string } {
   try {
     const raw = localStorage.getItem(storageKey)
     if (raw) {
-      const data: DemoState = JSON.parse(raw)
-      if (![data.tickets, data.assets, data.onboardings, data.activity].every(Array.isArray)) throw new Error()
+      const data = demoSchema.parse(JSON.parse(raw))
       return { data, error: '' }
     }
     const data = createDemo()
