@@ -8,3 +8,7 @@
 - Never configure Git authors or committers.
 - Never add GitHub bots, contributor entries or automated commit processes.
 - Never change Git history or repository visibility.
+
+## Manual commit workflow
+
+- Commit early and often. Propose small, ordered, independently buildable commits for the repository owner when reporting completed work.

@@ -24,8 +24,8 @@ pnpm preview
 ## MVP
 
 - Overview with five calculated metrics, a seven-day ticket chart, recent activity, and a priority queue.
-- Service Desk with ticket creation, editing, search, filters, assignment, status changes, and work notes.
-- Hardware inventory with employee assignment and status changes.
+- Service Desk with ticket creation, editing, search, filters, assignment, and status changes. Each ticket has a shareable workspace link, an event timeline, and append-only work notes.
+- Hardware inventory with employee assignment, status changes, and links between tickets and device records.
 - Onboarding checklists with automatic progress and completion status.
 - Knowledge Base and Settings appear as planned pages.
 
