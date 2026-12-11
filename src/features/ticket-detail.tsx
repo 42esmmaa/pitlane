@@ -5,11 +5,12 @@ import { dateLabel, type Asset, type Ticket } from '../model'
 import { assetHref } from '../routes'
 import { ticketHistory } from '../ticket-history'
 
-export function TicketDetail({ ticket, asset, back, edit, addNote }: {
-  ticket?: Ticket; asset?: Asset; back: string; edit: (ticket: Ticket) => void; addNote: (ticket: Ticket, note: string) => void
+export function TicketDetail({ ticket, asset, back, edit, addNote, showAsset = true }: {
+  ticket?: Ticket; asset?: Asset; showAsset?: boolean; back: string; edit?: (ticket: Ticket) => void; addNote?: (ticket: Ticket, note: string) => void | Promise<void>
 }) {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
 
   if (!ticket) return <>
     <a className="detail-back" href={back}><ArrowLeft size={16} /> Back to Service Desk</a>
@@ -17,21 +18,29 @@ export function TicketDetail({ ticket, asset, back, edit, addNote }: {
   </>
 
   const current = ticket
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!addNote || pending) return
     if (!note.trim()) {
       setError('Enter a work note.')
       return
     }
-    addNote(current, note)
-    setNote('')
+    setPending(true)
     setError('')
+    try {
+      await addNote(current, note)
+      setNote('')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'The work note could not be saved.')
+    } finally {
+      setPending(false)
+    }
   }
 
   return <>
     <a className="detail-back" href={back}><ArrowLeft size={16} /> Back to Service Desk</a>
     <PageHeading title={ticket.title} description={`${ticket.id} · Created ${dateLabel(ticket.createdAt)}`}>
-      <button className="button primary" onClick={() => edit(ticket)}><Pencil size={15} /> Edit ticket</button>
+      {edit && <button className="button primary" onClick={() => edit(ticket)}><Pencil size={15} /> Edit ticket</button>}
     </PageHeading>
     <div className="detail-grid">
       <div className="detail-stack">
@@ -40,12 +49,12 @@ export function TicketDetail({ ticket, asset, back, edit, addNote }: {
         </section>
         <section className="panel detail-section">
           <h2><Clock3 size={17} /> Ticket history</h2>
-          <form className="note-form" onSubmit={submit}>
+          {addNote && <form className="note-form" onSubmit={submit}>
             <label htmlFor="work-note">New work note</label>
             <textarea id="work-note" required maxLength={4000} rows={3} value={note} onChange={event => { setNote(event.target.value); setError('') }} />
             {error && <p role="alert" className="storage-error">{error}</p>}
-            <button type="submit" className="button secondary">Add note</button>
-          </form>
+            <button type="submit" className="button secondary" disabled={pending}>Add note</button>
+          </form>}
           <ol className="timeline" aria-label="Ticket events">
             {[...ticketHistory(ticket)].reverse().map(entry => <li key={entry.id}>
               <div><strong>{entry.label}</strong><time dateTime={entry.at}>{dateLabel(entry.at, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time></div>
@@ -62,9 +71,9 @@ export function TicketDetail({ ticket, asset, back, edit, addNote }: {
           <div><dt>Requester</dt><dd>{ticket.requester}</dd></div>
           <div><dt>Assignee</dt><dd>{ticket.assignee || 'Unassigned'}</dd></div>
           <div><dt>Category</dt><dd>{ticket.category}</dd></div>
-          <div><dt>Linked device</dt><dd>{asset
+          {showAsset && <div><dt>Linked device</dt><dd>{asset
             ? <a className="table-link" href={assetHref(asset.id)}>{asset.id} · {asset.name}<ArrowUpRight size={14} /></a>
-            : ticket.assetId ? `${ticket.assetId} · Unavailable` : 'No device linked'}</dd></div>
+            : ticket.assetId ? `${ticket.assetId} · Unavailable` : 'No device linked'}</dd></div>}
         </dl>
       </section>
     </div>

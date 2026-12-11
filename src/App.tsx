@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowUpRight, BookOpen, Boxes, ChevronRight, LayoutGrid, PanelTop, Plus, Settings, Ticket as TicketIcon, UserRoundPlus } from 'lucide-react'
-import { Avatar, Empty, PageHeading } from './components/ui'
+import { Avatar, Empty, Modal, PageHeading } from './components/ui'
 import { type Asset, type Ticket } from './model'
+import { createDemo } from './demo'
 import { useDemo } from './store'
 import { ServiceDesk, TicketEditor } from './features/service-desk'
 import { AssetDetail, Assets } from './features/assets'
@@ -30,6 +31,7 @@ export default function App() {
   const search = route.split('?')[1]
   const ticketList = '#service-desk' + (search ? '?' + search : '')
   const selectedTicket = data.tickets.find(ticket => ticket.id === detailId)
+  const [resetOpen, setResetOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [editor, setEditor] = useState<{ ticket?: Ticket } | null>(null)
   useEffect(() => {
@@ -105,20 +107,37 @@ export default function App() {
           ? <AssetDetail key={detailId} asset={data.assets.find(asset => asset.id === detailId)}
               tickets={data.tickets.filter(ticket => ticket.assetId === detailId)} saveAsset={saveAsset} />
           : <Assets assets={data.assets} />)}
-        {page === 'onboarding' && <Onboardings entries={data.onboardings} toggle={(entry, index, label) => {
+        {page === 'onboarding' && <Onboardings entries={data.onboardings} assets={data.assets} toggle={(entry, index, label) => {
           const tasks = entry.tasks.map((done, taskIndex) => taskIndex === index ? !done : done)
           save({ ...data, onboardings: data.onboardings.map(item => item.id === entry.id ? { ...item, tasks } : item) },
             { kind: 'onboarding', label: tasks[index] ? 'Onboarding task completed' : 'Onboarding task reopened', detail: `${entry.employee} · ${label}` })
         }} />}
-        {(page === 'knowledge-base' || page === 'settings') && <>
-          <PageHeading title={label ?? ''} description="Planned for a future release." />
-          <div className="panel"><Empty title="Unavailable in this demo">
-            {page === 'knowledge-base' ? 'The knowledge base will provide internal IT guides and troubleshooting articles.' : 'Workspace administration and account preferences are planned.'}
-          </Empty></div>
+        {page === 'knowledge-base' && <>
+          <PageHeading title="Knowledge Base" description="Planned for a future release." />
+          <div className="panel"><Empty title="Unavailable in this demo">The knowledge base will provide internal IT guides and troubleshooting articles.</Empty></div>
+        </>}
+        {page === 'settings' && <>
+          <PageHeading title="Settings" description="Manage the local demo workspace." />
+          <section className="panel detail-section">
+            <h2>Reset demo data</h2>
+            <p className="muted">Restore the fictional tickets, devices, and checklists for this browser.</p>
+            <button type="button" className="button secondary reset-button" onClick={() => setResetOpen(true)}>Reset demo data</button>
+          </section>
         </>}
         <footer className="footer"><span>PITLANE · Your IT. Back on track.</span><a href="#overview">Workspace overview <ArrowUpRight size={13} /></a></footer>
       </main>
     </div>
+    {resetOpen && <Modal title="Reset demo data?" subtitle="Settings" close={() => setResetOpen(false)}>
+      <div className="editor">
+        <p>All changes in this browser’s demo workspace will be replaced by the original fictional data.</p>
+        <div className="modal-actions"><button className="button secondary" onClick={() => setResetOpen(false)}>Cancel</button><button className="button primary" onClick={() => {
+          save(createDemo())
+          setQuery('')
+          setResetOpen(false)
+          location.hash = 'overview'
+        }}>Reset workspace</button></div>
+      </div>
+    </Modal>}
     {editor && <TicketEditor ticket={editor.ticket} tickets={data.tickets} assets={data.assets} close={() => setEditor(null)} save={saveTicket} />}
   </div>
 }
