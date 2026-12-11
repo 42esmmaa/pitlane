@@ -1,12 +1,15 @@
 import { Activity as ActivityIcon, ArrowRight, ArrowUpRight, Boxes, ChartNoAxesColumn, Clock3, ListFilter, Ticket as TicketIcon, TriangleAlert, UserRoundPlus } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Badge, Empty } from '../components/ui'
-import { dateLabel, isActive, priorities, type DemoState, type Ticket } from '../model'
+import { dateLabel, isActive, priorities, type DemoState } from '../model'
+
+import { ticketHref } from '../routes'
+import { ticketHistory } from '../ticket-history'
 
 const dayKey = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 const activityIcons = { ticket: TicketIcon, asset: Boxes, onboarding: UserRoundPlus }
 
-export default function Overview({ data, openTicket }: { data: DemoState; openTicket: (ticket: Ticket) => void }) {
+export default function Overview({ data }: { data: DemoState }) {
   const active = data.tickets.filter(isActive)
   const resolved = data.tickets.filter(ticket => !isActive(ticket) && ticket.resolvedAt)
   const averageHours = resolved.reduce((sum, ticket) => sum + (Date.parse(ticket.resolvedAt!) - Date.parse(ticket.createdAt)) / 3_600_000, 0) / resolved.length
@@ -17,14 +20,17 @@ export default function Overview({ data, openTicket }: { data: DemoState; openTi
     { label: 'Available IT Assets', value: data.assets.filter(asset => asset.status === 'Available').length, detail: 'Ready to assign', icon: Boxes, href: '#assets' },
     { label: 'Pending Onboardings', value: data.onboardings.filter(entry => entry.tasks.some(done => !done)).length, detail: 'With tasks remaining', icon: UserRoundPlus, href: '#onboarding' },
   ]
+  const resolutionDays = data.tickets.map(ticket => new Set(ticketHistory(ticket)
+    .filter(event => event.kind === 'resolution').map(event => dayKey(new Date(event.at)))))
   const volume = Array.from({ length: 7 }, (_, index) => {
     const day = new Date()
     day.setDate(day.getDate() - 6 + index)
+    const key = dayKey(day)
     return {
       day: dateLabel(day.toISOString(), { weekday: 'short' }),
       date: dateLabel(day.toISOString()),
-      opened: data.tickets.filter(ticket => dayKey(new Date(ticket.createdAt)) === dayKey(day)).length,
-      resolved: data.tickets.filter(ticket => !isActive(ticket) && ticket.resolvedAt && dayKey(new Date(ticket.resolvedAt)) === dayKey(day)).length,
+      opened: data.tickets.filter(ticket => dayKey(new Date(ticket.createdAt)) === key).length,
+      resolved: resolutionDays.filter(days => days.has(key)).length,
     }
   })
   const queue = active.filter(ticket => ticket.priority === 'High' || ticket.priority === 'Critical').sort((a, b) => priorities.indexOf(b.priority) - priorities.indexOf(a.priority) || a.createdAt.localeCompare(b.createdAt)).slice(0, 5)
@@ -61,7 +67,7 @@ export default function Overview({ data, openTicket }: { data: DemoState; openTi
     <section className="panel">
       <div className="panel-heading"><div><h2><ListFilter size={18} /> Priority Queue</h2><p>Active critical and high-priority tickets</p></div><a className="button secondary" href="#service-desk">View all tickets <ArrowRight size={16} /></a></div>
       {queue.length ? <div className="table-scroll"><table><thead><tr><th>Ticket</th><th>Priority</th><th>Status</th><th>Assignee</th></tr></thead>
-        <tbody>{queue.map(ticket => <tr key={ticket.id}><td><button className="table-link" onClick={() => openTicket(ticket)}><span className="mono">{ticket.id}</span>{ticket.title}</button></td><td><Badge>{ticket.priority}</Badge></td><td><Badge>{ticket.status}</Badge></td><td>{ticket.assignee || 'Unassigned'}</td></tr>)}</tbody>
+        <tbody>{queue.map(ticket => <tr key={ticket.id}><td><a className="table-link" href={ticketHref(ticket.id)}><span className="mono">{ticket.id}</span>{ticket.title}</a></td><td><Badge>{ticket.priority}</Badge></td><td><Badge>{ticket.status}</Badge></td><td>{ticket.assignee || 'Unassigned'}</td></tr>)}</tbody>
       </table></div> : <Empty title="Priority queue is clear">New active high-priority and critical tickets will appear here.</Empty>}
     </section>
   </>

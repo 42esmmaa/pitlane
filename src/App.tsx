@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowUpRight, BookOpen, Boxes, ChevronRight, LayoutGrid, PanelTop, Plus, Settings, Ticket as TicketIcon, UserRoundPlus } from 'lucide-react'
 import { Avatar, Empty, PageHeading } from './components/ui'
-import { type Ticket } from './model'
+import { type Asset, type Ticket } from './model'
 import { useDemo } from './store'
 import { ServiceDesk, TicketEditor } from './features/service-desk'
-import { Assets } from './features/assets'
+import { AssetDetail, Assets } from './features/assets'
 import { Onboardings } from './features/onboarding'
+import { TicketDetail } from './features/ticket-detail'
+import { ticketHref } from './routes'
+import { recordTicketUpdate } from './ticket-history'
 
 const Overview = lazy(() => import('./features/overview'))
 const pages = [
@@ -17,12 +20,17 @@ const pages = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const
 type Page = typeof pages[number]['id']
-const currentPage = (route: string): Page => pages.find(item => '#' + item.id === route.split('?')[0])?.id ?? 'overview'
+const currentPage = (route: string): Page => pages.find(item => '#' + item.id === route.split(/[/?]/)[0])?.id ?? 'overview'
 
 export default function App() {
   const { data, error, save } = useDemo()
   const [route, setRoute] = useState(location.hash)
   const page = currentPage(route)
+  const detailId = route.split('?')[0].split('/')[1]
+  const search = route.split('?')[1]
+  const ticketList = '#service-desk' + (search ? '?' + search : '')
+  const selectedTicket = data.tickets.find(ticket => ticket.id === detailId)
+  const [query, setQuery] = useState('')
   const [editor, setEditor] = useState<{ ticket?: Ticket } | null>(null)
   useEffect(() => {
     const update = () => setRoute(location.hash)
@@ -32,18 +40,27 @@ export default function App() {
   const label = pages.find(item => item.id === page)?.label
   const newTicket = () => setEditor({})
 
-  function saveTicket(ticket: Ticket) {
+  function saveTicket(ticket: Ticket, note: string, at: string) {
     const previous = data.tickets.find(item => item.id === ticket.id)
+    const updated = recordTicketUpdate(ticket, previous, at, note)
     save({
       ...data,
-      tickets: previous ? data.tickets.map(item => item.id === ticket.id ? ticket : item) : [ticket, ...data.tickets],
+      tickets: previous ? data.tickets.map(item => item.id === ticket.id ? updated : item) : [updated, ...data.tickets],
     }, {
       kind: 'ticket',
       label: !previous ? 'Ticket created' : previous.status !== ticket.status ? `Ticket moved to ${ticket.status}` : 'Ticket updated',
       detail: `${ticket.id} · ${ticket.title}`,
     })
     setEditor(null)
-    if (!previous) location.hash = 'service-desk'
+    if (!previous) location.hash = ticketHref(ticket.id, page === 'service-desk' ? route : '')
+  }
+
+  function saveAsset(asset: Asset) {
+    save({ ...data, assets: data.assets.map(item => item.id === asset.id ? asset : item) }, {
+      kind: 'asset',
+      label: asset.employee ? 'Asset assigned' : 'Asset updated',
+      detail: `${asset.id} · ${asset.employee || asset.status}`,
+    })
   }
 
   return <div className="shell">
@@ -78,10 +95,16 @@ export default function App() {
           <PageHeading title="Overview" description="Monitor service desk activity, hardware availability, and employee onboarding.">
             <button className="button primary" onClick={newTicket}><Plus size={18} /> New ticket</button>
           </PageHeading>
-          <Overview data={data} openTicket={ticket => setEditor({ ticket })} />
+          <Overview data={data} />
         </Suspense>}
-        {page === 'service-desk' && <ServiceDesk route={route} tickets={data.tickets} newTicket={newTicket} openTicket={ticket => setEditor({ ticket })} />}
-        {page === 'assets' && <Assets assets={data.assets} saveAsset={asset => save({ ...data, assets: data.assets.map(item => item.id === asset.id ? asset : item) }, { kind: 'asset', label: asset.employee ? 'Asset assigned' : 'Asset updated', detail: `${asset.id} · ${asset.employee || asset.status}` })} />}
+        {page === 'service-desk' && (detailId
+          ? <TicketDetail key={detailId} ticket={selectedTicket} asset={data.assets.find(asset => asset.id === selectedTicket?.assetId)}
+              back={ticketList} edit={ticket => setEditor({ ticket })} addNote={(ticket, note) => saveTicket(ticket, note, new Date().toISOString())} />
+          : <ServiceDesk route={route} tickets={data.tickets} newTicket={newTicket} query={query} setQuery={setQuery} />)}
+        {page === 'assets' && (detailId
+          ? <AssetDetail key={detailId} asset={data.assets.find(asset => asset.id === detailId)}
+              tickets={data.tickets.filter(ticket => ticket.assetId === detailId)} saveAsset={saveAsset} />
+          : <Assets assets={data.assets} />)}
         {page === 'onboarding' && <Onboardings entries={data.onboardings} toggle={(entry, index, label) => {
           const tasks = entry.tasks.map((done, taskIndex) => taskIndex === index ? !done : done)
           save({ ...data, onboardings: data.onboardings.map(item => item.id === entry.id ? { ...item, tasks } : item) },
@@ -96,6 +119,6 @@ export default function App() {
         <footer className="footer"><span>PITLANE · Your IT. Back on track.</span><a href="#overview">Workspace overview <ArrowUpRight size={13} /></a></footer>
       </main>
     </div>
-    {editor && <TicketEditor ticket={editor.ticket} tickets={data.tickets} close={() => setEditor(null)} save={saveTicket} />}
+    {editor && <TicketEditor ticket={editor.ticket} tickets={data.tickets} assets={data.assets} close={() => setEditor(null)} save={saveTicket} />}
   </div>
 }
