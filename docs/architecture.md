@@ -1,6 +1,6 @@
 # Architecture
 
-PITLANE is a client-side React application. Vite serves and builds it. Strict TypeScript defines shared model types, Tailwind provides theme tokens and base utilities, Inter is hosted with the app, Lucide provides icons, and Recharts renders the ticket volume chart. pnpm installs the locked dependencies. Shared controls use native HTML elements and project CSS.
+PITLANE has a local React demo and a shared ticket workspace. Vite serves and builds it. Strict TypeScript defines shared model types, Tailwind provides theme tokens and base utilities, Inter is hosted with the app, Lucide provides icons, and Recharts renders the ticket volume chart. pnpm installs the locked dependencies. Shared controls use native HTML elements and project CSS.
 
 ## Boundaries
 
@@ -29,8 +29,14 @@ The demo stores a single versioned snapshot under `pitlane.demo.v1`. Ticket, ass
 - Pending Onboardings counts checklists with at least one incomplete item.
 - Ticket Volume shows creations and tickets with a resolution event each day, counted once per ticket per day. Reopening retains earlier resolution events. The chart uses seven calendar days in the browser's timezone.
 
-## MVP limits and evolution
+## Local demo limits
 
-Data is scoped to the current browser origin. Concurrent tabs can overwrite each other's changes. Activity is limited to 50 entries and serves as a demo timeline. Ticket work notes are append-only in the UI. Legacy notes and recorded resolutions remain visible and are incorporated into the timeline on the next ticket edit. Imported notes use the recorded resolution or creation time as a fallback. Editing a ticket can link it to one device. The device view derives its linked tickets from that relationship. The MVP has no authentication, permissions, server storage, employee portal, real integrations, or SLA automation. Knowledge Base and Settings are placeholders.
+Data is scoped to the current browser origin. Concurrent tabs can overwrite each other's changes. Activity is limited to 50 entries and serves as a demo timeline. Ticket work notes are append-only in the UI. Legacy notes and recorded resolutions remain visible and are incorporated into the timeline on the next ticket edit. Imported notes use the recorded resolution or creation time as a fallback. Editing a ticket can link it to one device. The device view derives its linked tickets from that relationship. The local demo needs no authentication or server storage. Settings can restore its seed data. An onboarding card derives its laptop links from current inventory assignments, so reassignment updates the link without affecting task completion. Knowledge Base remains a placeholder.
 
-A Hono API can replace the LocalStorage adapter, with Drizzle and PostgreSQL handling persistence and transactions. Keycloak can provide identity and role claims. Docker can package the services at that stage. These are roadmap technologies.
+## Shared ticket workspace
+
+The shared frontend runs under Vite’s `shared` mode. It calls a same-origin Hono API through the development proxy or the Node server. PostgreSQL stores a ticket aggregate including its event history, indexed by the requester’s Keycloak subject. Drizzle migrations version the schema. Ticket references use database-generated IDs.
+
+Keycloak signs access tokens after authorization-code login with PKCE. The API independently checks the issuer, audience, signature, expiration, and workspace role. Employees can create requests and read only their own tickets. Agents and admins can read and edit all tickets. Employee responses omit internal work notes. A version precondition guards each edit. The ticket update and its new history entries are written in one conditional SQL statement.
+
+Inspired by the `veranstaltung` project, the API provides separate liveness and readiness endpoints, REST problem responses, Compose-managed local dependencies, and a checked-in database migration. Asset management and onboarding still run in the standalone demo. The shared workspace uses manual refresh to show changes from other browser sessions. Agent assignment currently offers the signed-in operator and usernames already assigned on tickets.
