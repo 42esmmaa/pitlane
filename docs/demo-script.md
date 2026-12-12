@@ -9,7 +9,7 @@ Use the **Local Demo Workspace** for the full flow. Start on **Overview** after 
 | 1:25–2:15 | **Switch to demo employee**. Open **Knowledge Base**, search for `VPN`, open the troubleshooting article, then visit **My requests → New ticket**. Enter `VPN fails on first sign-in`, category **Network**, and a short access-denied description. Leave the type at **Incident**. | The article provides a self-service path and reappears as a suggestion at intake. |
 | 2:15–3:25 | **Switch to demo IT agent → Service Desk**. Open Maya’s ticket. Set priority to **High**, assign **Noah Chen** and link **AST-021**. Move it to **In Progress**. Show the response and resolution deadlines and the SLA state. | The High target is two hours for response and eight hours for resolution, measured from creation. |
 | 3:25–4:25 | Select **Public reply** in the ticket timeline and send “We are checking your VPN access.” Then edit the ticket to **Resolved** and add a resolution note. | The first public reply stamps response time. The resolution note is internal. The SLA panel shows both outcomes. |
-| 4:25–5:00 | Return to **Overview**. Point out ticket volume, SLA compliance, recent activity, and removal from the priority queue. | The dashboard derives its metrics from the same operational records. |
+| 4:25–5:00 | Return to **Overview**. Point out ticket volume, active SLA breaches next to SLA compliance (resolved), recent activity, and removal from the priority queue. | The dashboard derives its metrics from the same operational records. Compliance only covers resolved tickets. Open breaches have their own tile, which links to the filtered queue. |
 
 ## Optional Shared Workspace follow-up
 

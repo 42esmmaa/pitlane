@@ -13,7 +13,7 @@
 2. The employee opens an Incident for a disruption or a Service Request for a standard need. The agent triages it, sets priority, and assigns an operator. The local demo can link a device for context.
 3. Posting the first public IT reply while the ticket is active establishes the response timestamp. An internal note or status update does not stop that clock.
 4. Resolving a ticket requires a work note. An initial transition to Resolved or Closed records the resolution time. Closing an already resolved ticket preserves that time. Reopening clears the current resolution timestamp, retains previous events, and reuses the original SLA start.
-5. The Overview dashboard reflects active cases, affected SLA states, and compliance across currently resolved or closed tickets.
+5. The Overview dashboard reflects active cases, active SLA breaches, and compliance across currently resolved or closed tickets.
 
 ## Fictional SLA policy
 
@@ -24,4 +24,4 @@
 | Medium | 8 h | 24 h |
 | Low | 24 h | 72 h |
 
-Both deadlines use elapsed calendar time from ticket creation. Nights, weekends, and Waiting for User do not pause either target. Changing priority recomputes both targets from creation using the current policy. An unfinished target is At Risk in its final 25% and Breached after its deadline. Exactly meeting the deadline counts as met. Closure without an eligible response counts as a missed response. SLA Compliance is the percentage of resolved or closed tickets whose response and resolution both met their targets. Open tickets are monitored through their individual SLA states.
+Both deadlines use elapsed calendar time from ticket creation. Nights, weekends, and Waiting for User do not pause either target. Changing priority recomputes both targets from creation using the current policy. An unfinished target is At Risk in its final 25% and Breached after its deadline. Exactly meeting the deadline counts as met. Closure without an eligible response counts as a missed response. SLA Compliance (resolved) is the percentage of resolved or closed tickets whose response and resolution both met their targets. Open tickets are monitored through their individual SLA states and counted as Active SLA Breaches once a deadline has passed.
