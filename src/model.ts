@@ -10,7 +10,7 @@ export const complianceControls = [
   'Multi-factor authentication configured', 'Device encryption verified', 'Endpoint protection verified',
   'Security briefing completed', 'Access permissions reviewed', 'Software licenses assigned',
 ] as const
-export const taskNames = ['Create user account', 'Prepare laptop', 'Assign software licenses', 'Configure email access', 'Configure VPN access', 'Complete security briefing']
+export const taskNames = ['Create user account', 'Prepare laptop', 'Assign software licenses', 'Configure email access', 'Configure VPN access', 'Complete security briefing'] as const
 
 export type TicketEvent = {
   id: string
@@ -64,9 +64,5 @@ export type Activity = { id: string; label: string; detail: string; at: string; 
 export type DemoState = { tickets: Ticket[]; assets: Asset[]; onboardings: Onboarding[]; activity: Activity[] }
 
 export const isActive = (ticket: Ticket) => ticket.status !== 'Resolved' && ticket.status !== 'Closed'
-
-export function dateLabel(date: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) {
-  return new Intl.DateTimeFormat('en-US', options).format(new Date(date))
-}
 
 export const initials = (name: string) => name.split(' ').slice(0, 2).map(part => part[0]).join('').toUpperCase()

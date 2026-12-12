@@ -5,8 +5,12 @@ import { createDemo } from '../src/demo'
 import { demoSchema } from '../src/demo-schema'
 import { articleSuggestions } from '../src/knowledge'
 import type { Ticket } from '../src/model'
-import { slaCompliance, ticketSla } from '../src/sla'
+import { activeSlaBreaches, slaCompliance, ticketSla } from '../src/sla'
 import { employeeTicket, recordTicketUpdate } from '../src/ticket-history'
+import { de } from '../src/i18n/de'
+import { en } from '../src/i18n/en'
+import { resolveLocale } from '../src/i18n/locale'
+import { eventDetail, recordDetail, recordLabel } from '../src/i18n/records'
 
 const createdAt = '2026-04-03T08:00:00.000Z'
 const hour = 3_600_000
@@ -87,4 +91,57 @@ test('demo snapshots accept compatible older data and reject duplicate devices a
 
 test('VPN submissions suggest the relevant article', () => {
   assert.equal(articleSuggestions('VPN access denied', 'Network')[0]?.id, 'vpn')
+})
+
+test('language follows a saved choice, then the browser, and falls back to German', () => {
+  assert.equal(resolveLocale('en', 'de-DE'), 'en')
+  assert.equal(resolveLocale(null, 'en-GB'), 'en')
+  assert.equal(resolveLocale(null, 'de-AT'), 'de')
+  assert.equal(resolveLocale('fr', 'fr-FR'), 'de')
+  assert.equal(resolveLocale(undefined, undefined), 'de')
+})
+
+test('stored system phrases are translated on display and free text stays as recorded', () => {
+  const updated = recordTicketUpdate({ ...ticket, status: 'In Progress', assignee: '' }, ticket, createdAt, 'Neustart hilft nicht.')
+  const [status, assignee, note] = (updated.history ?? []).slice(-3)
+  assert.equal(recordLabel(status.label, de), 'Status geändert auf In Bearbeitung')
+  assert.equal(eventDetail(status, de), 'Vorher Offen')
+  assert.equal(eventDetail(assignee, de), 'Noah Chen → Nicht zugewiesen')
+  assert.equal(eventDetail(note, de), 'Neustart hilft nicht.')
+  assert.equal(recordLabel(status.label, en), 'Status changed to In Progress')
+  assert.equal(recordLabel('Something custom', de), 'Something custom')
+  assert.equal(recordDetail('Created → Assigned · Maya Reed', de), 'Angelegt → Zugewiesen · Maya Reed')
+  assert.equal(recordDetail('AST-021 · Maya Reed · Maya Reed: laptop requirement satisfied', de), 'AST-021 · Maya Reed · Maya Reed: Laptop-Voraussetzung erfüllt')
+})
+
+test('German seed data is valid and German subjects find the same guides', () => {
+  const seed = createDemo('de')
+  assert.equal(demoSchema.safeParse(seed).success, true)
+  assert.equal(seed.tickets[0].title, 'Netzlaufwerk nicht erreichbar')
+  assert.deepEqual(seed.tickets.map(item => item.id), createDemo('en').tickets.map(item => item.id))
+  assert.equal(articleSuggestions('VPN-Verbindung verweigert', 'Network')[0]?.id, 'vpn')
+  assert.equal(articleSuggestions('Passwort gesperrt', 'General Support')[0]?.id, 'password')
+})
+
+test('active SLA breaches count open work that the resolved-only compliance rate leaves out', () => {
+  const at = (hours: number) => new Date(start + hours * hour).toISOString()
+  const metLate = { ...ticket, id: 'IT-1002', status: 'Resolved' as const, firstResponseAt: at(0.2), resolvedAt: at(3) }
+  const breachedOpen = { ...ticket, id: 'IT-1003' }
+  const onTrack = { ...ticket, id: 'IT-1004', priority: 'Low' as const }
+  const resolvedLate = { ...ticket, id: 'IT-1005', status: 'Closed' as const, firstResponseAt: at(0.2), resolvedAt: at(6) }
+  const now = start + 2 * hour
+  assert.deepEqual(activeSlaBreaches([metLate, breachedOpen, onTrack], now).map(item => item.id), ['IT-1003'])
+  assert.equal(slaCompliance([metLate, breachedOpen, onTrack], now).rate, 100)
+  // A late resolution lowers compliance but is no longer an active breach.
+  assert.deepEqual(activeSlaBreaches([resolvedLate], now), [])
+  assert.equal(slaCompliance([metLate, resolvedLate], now).rate, 50)
+  // The breach count uses the same SLA state as the Service Desk filter.
+  for (const item of activeSlaBreaches([metLate, breachedOpen, onTrack], now)) assert.equal(ticketSla(item, now).state, 'Breached')
+})
+
+test('the demo seed shows the case the dashboard distinguishes', () => {
+  const { tickets } = createDemo()
+  const now = Date.now()
+  assert.equal(slaCompliance(tickets, now).rate, 100)
+  assert.ok(activeSlaBreaches(tickets, now).length > 0)
 })

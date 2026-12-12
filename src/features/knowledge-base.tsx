@@ -2,11 +2,15 @@ import { useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Search } from 'lucide-react'
 import { Badge, Empty, PageHeading } from '../components/ui'
 import { articles } from '../knowledge'
+import { categories } from '../model'
+import { useI18n } from '../i18n'
 
 const feedbackKey = 'pitlane.knowledge.feedback'
 const href = (id: string) => `#knowledge-base/${id}`
+const votes = ['Helpful', 'Not helpful'] as const
 
 export function KnowledgeBase({ id }: { id?: string }) {
+  const { t, locale } = useI18n()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [feedback, setFeedback] = useState<Record<string, string>>(() => {
@@ -23,38 +27,39 @@ export function KnowledgeBase({ id }: { id?: string }) {
   }
 
   if (id) return <>
-    <a className="detail-back" href="#knowledge-base"><ArrowLeft size={16} /> Back to Knowledge Base</a>
+    <a className="detail-back" href="#knowledge-base"><ArrowLeft size={16} /> {t.knowledge.back}</a>
     {article ? <>
-      <PageHeading title={article.title} description={article.category + ' · Fictional workspace guidance'} />
+      <PageHeading title={article.text[locale].title} description={t.knowledge.guidance(t.category[article.category])} />
       <div className="detail-grid">
         <section className="panel detail-section">
-          <h2>Steps</h2>
-          <ol className="kb-steps">{article.steps.map(step => <li key={step}>{step}</li>)}</ol>
-          <h2>Was this article helpful?</h2>
-          <div className="kb-votes">{['Helpful', 'Not helpful'].map(value => <button key={value} className="button secondary" aria-pressed={feedback[id] === value} onClick={() => vote(id, value)}>{value}</button>)}</div>
-          {storageError && <p role="status">Feedback is available in this tab only.</p>}
+          <h2>{t.knowledge.steps}</h2>
+          <ol className="kb-steps">{article.text[locale].steps.map(step => <li key={step}>{step}</li>)}</ol>
+          <h2>{t.knowledge.helpfulQuestion}</h2>
+          <div className="kb-votes">{votes.map(value => <button key={value} className="button secondary" aria-pressed={feedback[id] === value} onClick={() => vote(id, value)}>{t.knowledge[value]}</button>)}</div>
+          {storageError && <p role="status">{t.knowledge.feedbackTabOnly}</p>}
         </section>
-        <section className="panel detail-section"><h2>Related articles</h2><ul className="linked-tickets">
-          {article.related.map(id => <li key={id}><a className="table-link" href={href(id)}>{articles.find(item => item.id === id)?.title}<ArrowUpRight size={14} /></a></li>)}
+        <section className="panel detail-section"><h2>{t.knowledge.related}</h2><ul className="linked-tickets">
+          {article.related.map(id => <li key={id}><a className="table-link" href={href(id)}>{articles.find(item => item.id === id)?.text[locale].title}<ArrowUpRight size={14} /></a></li>)}
         </ul></section>
       </div>
-    </> : <div className="panel"><Empty title="Article not found">Return to the Knowledge Base to browse available guides.</Empty></div>}
+    </> : <div className="panel"><Empty title={t.knowledge.notFound}>{t.knowledge.notFoundDetail}</Empty></div>}
   </>
 
   const visible = articles.filter(item => (!category || item.category === category)
-    && [item.title, item.keywords, ...item.steps].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+    && [item.text[locale].title, item.text[locale].keywords, ...item.text[locale].steps].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const used = categories.filter(item => articles.some(article => article.category === item))
   return <>
-    <PageHeading title="Knowledge Base" description="Find answers to common workplace IT questions." />
+    <PageHeading title={t.knowledge.title} description={t.knowledge.description} />
     <section className="panel">
       <div className="toolbar">
-        <label className="search"><Search size={17} /><input type="search" aria-label="Search articles" placeholder="Search articles…" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        <div className="filters"><select aria-label="Article category" value={category} onChange={event => setCategory(event.target.value)}>
-          <option value="">All categories</option>{[...new Set(articles.map(item => item.category))].map(item => <option key={item}>{item}</option>)}
+        <label className="search"><Search size={17} /><input type="search" aria-label={t.knowledge.search} placeholder={t.knowledge.searchPlaceholder} value={query} onChange={event => setQuery(event.target.value)} /></label>
+        <div className="filters"><select aria-label={t.knowledge.category} value={category} onChange={event => setCategory(event.target.value)}>
+          <option value="">{t.knowledge.allCategories}</option>{used.map(item => <option key={item} value={item}>{t.category[item]}</option>)}
         </select></div>
       </div>
       {visible.length ? <ul className="kb-results">{visible.map(item => <li key={item.id}>
-        <a className="table-link" href={href(item.id)}>{item.title}<ArrowUpRight size={14} /></a><Badge>{item.category}</Badge>
-      </li>)}</ul> : <Empty title="No articles found">Try a different search or category.</Empty>}
+        <a className="table-link" href={href(item.id)}>{item.text[locale].title}<ArrowUpRight size={14} /></a><Badge value={item.category}>{t.category[item.category]}</Badge>
+      </li>)}</ul> : <Empty title={t.knowledge.empty}>{t.knowledge.emptyDetail}</Empty>}
     </section>
   </>
 }

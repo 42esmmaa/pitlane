@@ -35,3 +35,8 @@ export function slaCompliance(tickets: Ticket[], now: number) {
   const met = closed.filter(ticket => ticketSla(ticket, now).state === 'SLA Met').length
   return { met, total: closed.length, rate: closed.length ? Math.round(met * 100 / closed.length) : null }
 }
+
+/** Active tickets whose response or resolution deadline has passed. Matches the Service Desk filter status=active&sla=Breached. */
+export function activeSlaBreaches(tickets: Ticket[], now: number) {
+  return tickets.filter(ticket => isActive(ticket) && ticketSla(ticket, now).state === 'Breached')
+}

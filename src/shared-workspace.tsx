@@ -8,6 +8,8 @@ import { TicketDetail } from './features/ticket-detail'
 import type { Ticket } from './model'
 import { ticketHref } from './routes'
 import type { SharedTicket, WorkspaceUser } from './shared-contract'
+import { LanguageSelect, useI18n } from './i18n'
+import type { Messages } from './i18n/en'
 
 const Overview = lazy(() => import('./features/overview'))
 
@@ -18,11 +20,11 @@ const auth = new Keycloak({
 })
 let session: Promise<boolean> | undefined
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(t: Messages, path: string, init?: RequestInit): Promise<T> {
   try {
     await auth.updateToken(30)
   } catch {
-    throw new Error('Your session expired. Reload the page to sign in again.')
+    throw new Error(t.shared.sessionExpired)
   }
   const headers = new Headers(init?.headers)
   headers.set('Authorization', `Bearer ${auth.token}`)
@@ -30,12 +32,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch('/api' + path, { ...init, headers })
   if (!response.ok) {
     const problem = await response.json().catch(() => undefined) as { title?: string } | undefined
-    throw new Error(problem?.title ?? 'The ticket API is unavailable.')
+    throw new Error(problem?.title ?? t.shared.apiUnavailable)
   }
   return response.json() as Promise<T>
 }
 
 export default function SharedWorkspace() {
+  const { t } = useI18n()
   const [user, setUser] = useState<WorkspaceUser>()
   const [tickets, setTickets] = useState<SharedTicket[]>([])
   const [route, setRoute] = useState(location.hash)
@@ -55,14 +58,14 @@ export default function SharedWorkspace() {
     const id = ++requestId.current
     setRefreshing(true)
     try {
-      const current = await request<SharedTicket[]>('/tickets')
+      const current = await request<SharedTicket[]>(t, '/tickets')
       if (requestId.current === id) { setTickets(current); setError('') }
     } catch (error) {
-      if (requestId.current === id) setError(error instanceof Error ? error.message : 'Tickets could not be loaded.')
+      if (requestId.current === id) setError(error instanceof Error ? error.message : t.shared.loadFailed)
     } finally {
       if (requestId.current === id) setRefreshing(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     let active = true
@@ -73,31 +76,31 @@ export default function SharedWorkspace() {
       if (!active) return
       updateRoute()
       if (!authenticated) {
-        setError('Sign in to open the shared workspace.')
+        setError(t.shared.signInPrompt)
         return
       }
-      const person = await request<WorkspaceUser>('/me')
+      const person = await request<WorkspaceUser>(t, '/me')
       if (!active) return
       setUser(person)
       await refresh()
     }).catch(() => {
-      if (active) setError('The shared workspace could not sign in. Check that Keycloak and the API are running and that your account has a workspace role.')
+      if (active) setError(t.shared.signInFailed)
     })
     return () => { active = false; window.removeEventListener('hashchange', updateRoute) }
   }, [refresh])
 
   async function save(draft: Ticket, note: string, existing?: SharedTicket, visibility: 'internal' | 'public' = 'internal') {
-    if (writing.current) throw new Error('Another ticket update is still saving.')
+    if (writing.current) throw new Error(t.shared.busy)
     writing.current = true
     try {
       const { title, description, category, type, priority, status, assignee } = draft
       const fields = { title, description, category, type }
       const saved = existing
-        ? await request<SharedTicket>('/tickets/' + existing.id, {
+        ? await request<SharedTicket>(t, '/tickets/' + existing.id, {
           method: 'PATCH', headers: { 'If-Match': `"${existing.version}"` },
           body: JSON.stringify({ ...fields, priority, status, assignee, note, visibility }),
         })
-        : await request<SharedTicket>('/tickets', { method: 'POST', body: JSON.stringify(fields) })
+        : await request<SharedTicket>(t, '/tickets', { method: 'POST', body: JSON.stringify(fields) })
       requestId.current++
       setRefreshing(false)
       setTickets(current => existing ? current.map(item => item.id === saved.id ? saved : item) : [saved, ...current])
@@ -110,29 +113,31 @@ export default function SharedWorkspace() {
   }
 
   if (!user) return <main className="content">
-    <PageHeading title="PITLANE" description="Shared IT workspace" />
+    <div className="topbar-actions shared-language"><LanguageSelect /></div>
+    <PageHeading title="PITLANE" description={t.shared.subtitle} />
     {error ? <div className="panel detail-section">
-      <Empty title="Sign-in required">{error}</Empty>
-      <button className="button primary" onClick={() => void auth.login().catch(() => setError('Sign-in is unavailable. Check that Keycloak is running and reload.'))}>Sign in</button>
-    </div> : <p role="status">Connecting to the workspace…</p>}
+      <Empty title={t.shared.signInRequired}>{error}</Empty>
+      <button className="button primary" onClick={() => void auth.login().catch(() => setError(t.shared.signInUnavailable))}>{t.shared.signIn}</button>
+    </div> : <p role="status">{t.shared.connecting}</p>}
   </main>
 
   return <>
     <header className="topbar">
       <a className="wordmark" href="#service-desk">PIT<span>LANE</span></a>
       <div className="shared-actions">
-        <a className="button secondary" href="#knowledge-base">Knowledge Base</a>
-        {!employee && <a className="button secondary" href={route === '#overview' ? '#service-desk' : '#overview'}>{route === '#overview' ? 'Service Desk' : 'Overview'}</a>}
-        <span className="person"><Avatar name={user.name} />{user.name} · {employee ? 'Employee' : 'IT Operations'}</span>
-        <button className="button secondary" onClick={() => void refresh()} disabled={refreshing}><RefreshCw size={15} /> Refresh tickets</button>
-        <button className="button secondary" onClick={() => void auth.logout({ redirectUri: location.origin + '/' }).catch(() => setError('Sign-out could not be completed.'))}><LogOut size={15} /> Sign out</button>
+        <LanguageSelect />
+        <a className="button secondary" href="#knowledge-base">{t.shell.pages['knowledge-base']}</a>
+        {!employee && <a className="button secondary" href={route === '#overview' ? '#service-desk' : '#overview'}>{route === '#overview' ? t.shell.pages['service-desk'] : t.shell.pages.overview}</a>}
+        <span className="person"><Avatar name={user.name} />{user.name} · {employee ? t.shared.employee : t.shared.itOperations}</span>
+        <button className="button secondary" onClick={() => void refresh()} disabled={refreshing}><RefreshCw size={15} /> {t.shared.refresh}</button>
+        <button className="button secondary" onClick={() => void auth.logout({ redirectUri: location.origin + '/' }).catch(() => setError(t.shared.signOutFailed))}><LogOut size={15} /> {t.shared.signOut}</button>
       </div>
     </header>
     <main className="content">
       {error && <div role="alert" className="storage-error">{error}</div>}
-      {knowledge ? <KnowledgeBase id={knowledge[1]} /> : refreshing && !tickets.length ? <p role="status">Loading tickets…</p> : !employee && route === '#overview'
-        ? <Suspense fallback={<p role="status">Loading dashboard…</p>}>
-            <PageHeading title="Overview" description="Track shared service desk performance." />
+      {knowledge ? <KnowledgeBase id={knowledge[1]} /> : refreshing && !tickets.length ? <p role="status">{t.shared.loadingTickets}</p> : !employee && route === '#overview'
+        ? <Suspense fallback={<p role="status">{t.common.loadingDashboard}</p>}>
+            <PageHeading title={t.shell.pages.overview} description={t.overview.sharedDescription} />
             <Overview shared data={{ tickets, assets: [], activity: [], onboardings: [] }} />
           </Suspense>
         : id ? <TicketDetail key={id} showAsset={false} ticket={ticket} back={'#service-desk' + (search ? '?' + search : '')}

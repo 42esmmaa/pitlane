@@ -10,10 +10,13 @@ export function onboardingProgress(entry: Onboarding, assets: Asset[]) {
   return { completed, total: taskNames.length, done: completed === taskNames.length, laptopBlocked }
 }
 
-export function assetChangeError(next: Asset, previous?: Asset) {
-  if (next.status === 'Assigned' && !next.employee) return 'Choose an employee before assigning the device.'
-  if (next.status !== 'Assigned' && next.employee) return 'Only assigned devices can have an employee.'
-  if (previous?.status === 'Retired' && next.status !== 'Retired') return 'Retired devices cannot return to service.'
-  if (previous?.status === 'Maintenance' && next.status === 'Assigned') return 'Return this device to Available before assigning it.'
+export type AssetChangeError = 'employeeRequired' | 'employeeNotAllowed' | 'retired' | 'maintenance'
+
+/** Returns the violated lifecycle rule, or an empty string. The UI translates the code. */
+export function assetChangeError(next: Asset, previous?: Asset): AssetChangeError | '' {
+  if (next.status === 'Assigned' && !next.employee) return 'employeeRequired'
+  if (next.status !== 'Assigned' && next.employee) return 'employeeNotAllowed'
+  if (previous?.status === 'Retired' && next.status !== 'Retired') return 'retired'
+  if (previous?.status === 'Maintenance' && next.status === 'Assigned') return 'maintenance'
   return ''
 }

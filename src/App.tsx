@@ -12,21 +12,23 @@ import { Onboardings } from './features/onboarding'
 import { TicketDetail } from './features/ticket-detail'
 import { ticketHref } from './routes'
 import { employeeTicket, recordTicketUpdate } from './ticket-history'
+import { LanguageSelect, useI18n } from './i18n'
 
 const Overview = lazy(() => import('./features/overview'))
 const pages = [
-  { id: 'overview', label: 'Overview', icon: LayoutGrid },
-  { id: 'service-desk', label: 'Service Desk', icon: TicketIcon },
-  { id: 'assets', label: 'IT Assets', icon: Boxes },
-  { id: 'onboarding', label: 'Onboarding', icon: UserRoundPlus },
-  { id: 'knowledge-base', label: 'Knowledge Base', icon: BookOpen },
-  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'overview', icon: LayoutGrid },
+  { id: 'service-desk', icon: TicketIcon },
+  { id: 'assets', icon: Boxes },
+  { id: 'onboarding', icon: UserRoundPlus },
+  { id: 'knowledge-base', icon: BookOpen },
+  { id: 'settings', icon: Settings },
 ] as const
 type Page = typeof pages[number]['id']
 const currentPage = (route: string): Page => pages.find(item => '#' + item.id === route.split(/[/?]/)[0])?.id ?? 'overview'
 
 export default function App() {
-  const { data, error, save } = useDemo()
+  const { t, locale } = useI18n()
+  const { data, error, save } = useDemo(locale)
   const [route, setRoute] = useState(location.hash)
   const [employee, setEmployee] = useState(false)
   const requestedPage = currentPage(route)
@@ -46,7 +48,7 @@ export default function App() {
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
-  const label = pages.find(item => item.id === page)?.label
+  const label = t.shell.pages[page]
   const newTicket = () => setEditor({})
 
   function saveTicket(ticket: Ticket, note: string, at: string, visibility: 'internal' | 'public' = 'internal') {
@@ -67,10 +69,10 @@ export default function App() {
   function saveAsset(asset: Asset) {
     const previous = data.assets.find(item => item.id === asset.id)
     const invalid = assetChangeError(asset, previous)
-    if (invalid) return invalid
-    if (!asset.name || !asset.location || !asset.serial) return 'Enter a device name, location and serial number.'
+    if (invalid) return t.errors.asset[invalid]
+    if (!asset.name || !asset.location || !asset.serial) return t.errors.assetFields
     if (data.assets.some(item => item.id !== asset.id && asset.serial?.toLowerCase() === (item.serial || `PIT-${item.id}`).toLowerCase())) {
-      return 'That serial number is already in use.'
+      return t.errors.serialInUse
     }
     const nextId = Math.max(20, ...data.assets.map(item => Number(item.id.slice(4)) || 0)) + 1
     const format = (item: Asset) => `${item.status}${item.employee ? ' · ' + item.employee : ''}`
@@ -101,38 +103,41 @@ export default function App() {
     <a className="skip-link" href="#main-content" onClick={event => {
       event.preventDefault()
       document.getElementById('main-content')?.focus()
-    }}>Skip to content</a>
+    }}>{t.shell.skip}</a>
     <aside className="sidebar">
-      <a className="brand" href={employee ? "#service-desk" : "#overview"} aria-label="PITLANE home">
+      <a className="brand" href={employee ? "#service-desk" : "#overview"} aria-label={t.shell.home}>
         <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
         <span className="wordmark">PIT<span>LANE</span></span>
       </a>
-      <div className="nav-section">Workspace</div>
-      <nav aria-label="Workspace">{pages.filter(item => !employee || !['overview', 'settings'].includes(item.id)).map(({ id, label, icon: Icon }) =>
+      <div className="nav-section">{t.shell.workspace}</div>
+      <nav aria-label={t.shell.workspace}>{pages.filter(item => !employee || !['overview', 'settings'].includes(item.id)).map(({ id, icon: Icon }) =>
         <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}>
-          <Icon size={18} /><span>{employee && id === "service-desk" ? "My requests" : label}</span>{page === id && <ChevronRight className="nav-chevron" size={14} />}
+          <Icon size={18} /><span>{employee && id === 'service-desk' ? t.shell.myRequests : t.shell.pages[id]}</span>{page === id && <ChevronRight className="nav-chevron" size={14} />}
         </a>
       )}</nav>
       <div className="sidebar-bottom">
-        <div className="workspace-note"><span className="workspace-light" /> Demo workspace</div>
-        <div className="profile"><Avatar name={employee ? "Maya Reed" : "Alex Morgan"} /><div><strong>{employee ? "Maya Reed" : "Alex Morgan"}</strong><small>{employee ? "Simulated employee" : "Simulated IT agent"}</small></div></div>
+        <div className="workspace-note"><span className="workspace-light" /> {t.shell.demoWorkspace}</div>
+        <div className="profile"><Avatar name={employee ? "Maya Reed" : "Alex Morgan"} /><div><strong>{employee ? "Maya Reed" : "Alex Morgan"}</strong><small>{employee ? t.shell.simulatedEmployee : t.shell.simulatedAgent}</small></div></div>
       </div>
     </aside>
     <div className="main-shell">
       <header className="topbar">
-        <div className="breadcrumb"><PanelTop size={16} /><span>IT Operations</span><ChevronRight size={13} /><strong>{label}</strong></div>
-        <button className="button secondary" onClick={() => {
-          setEmployee(!employee)
-          setEditor(null)
-          setQuery('')
-          location.hash = employee ? 'overview' : 'service-desk'
-        }}>{employee ? 'Switch to demo IT agent' : 'Switch to demo employee'}</button>
+        <div className="breadcrumb"><PanelTop size={16} /><span>{t.shell.itOperations}</span><ChevronRight size={13} /><strong>{label}</strong></div>
+        <div className="topbar-actions">
+          <LanguageSelect />
+          <button className="button secondary" onClick={() => {
+            setEmployee(!employee)
+            setEditor(null)
+            setQuery('')
+            location.hash = employee ? 'overview' : 'service-desk'
+          }}>{employee ? t.shell.toAgent : t.shell.toEmployee}</button>
+        </div>
       </header>
       <main id="main-content" tabIndex={-1} className="content">
-        {error && <div role="alert" className="storage-error">{error}</div>}
-        {page === 'overview' && <Suspense fallback={<p role="status">Loading dashboard…</p>}>
-          <PageHeading title="Overview" description="Monitor service desk activity, hardware availability, and employee onboarding.">
-            <button className="button primary" onClick={newTicket}><Plus size={18} /> New ticket</button>
+        {error && <div role="alert" className="storage-error">{t.errors[error]}</div>}
+        {page === 'overview' && <Suspense fallback={<p role="status">{t.common.loadingDashboard}</p>}>
+          <PageHeading title={t.shell.pages.overview} description={t.shell.overviewDescription}>
+            <button className="button primary" onClick={newTicket}><Plus size={18} /> {t.common.newTicket}</button>
           </PageHeading>
           <Overview data={data} />
         </Suspense>}
@@ -160,25 +165,25 @@ export default function App() {
         }} />}
         {page === 'knowledge-base' && <KnowledgeBase id={detailId} />}
         {page === 'settings' && <>
-          <PageHeading title="Settings" description="Manage the local demo workspace." />
+          <PageHeading title={t.shell.pages.settings} description={t.settings.description} />
           <section className="panel detail-section">
-            <h2>Reset demo data</h2>
-            <p className="muted">Restore the fictional tickets, devices, and checklists for this browser.</p>
-            <button type="button" className="button secondary reset-button" onClick={() => setResetOpen(true)}>Reset demo data</button>
+            <h2>{t.settings.reset}</h2>
+            <p className="muted">{t.settings.resetDescription}</p>
+            <button type="button" className="button secondary reset-button" onClick={() => setResetOpen(true)}>{t.settings.reset}</button>
           </section>
         </>}
-        <footer className="footer"><span>PITLANE · Your IT. Back on track.</span><a href="#overview">Workspace overview <ArrowUpRight size={13} /></a></footer>
+        <footer className="footer"><span>PITLANE · Your IT. Back on track.</span><a href="#overview">{t.shell.workspaceOverview} <ArrowUpRight size={13} /></a></footer>
       </main>
     </div>
-    {resetOpen && <Modal title="Reset demo data?" subtitle="Settings" close={() => setResetOpen(false)}>
+    {resetOpen && <Modal title={t.settings.resetQuestion} subtitle={t.shell.pages.settings} close={() => setResetOpen(false)}>
       <div className="editor">
-        <p>All changes in this browser’s demo workspace will be replaced by the original fictional data.</p>
-        <div className="modal-actions"><button className="button secondary" onClick={() => setResetOpen(false)}>Cancel</button><button className="button primary" onClick={() => {
-          save(createDemo())
+        <p>{t.settings.resetWarning}</p>
+        <div className="modal-actions"><button className="button secondary" onClick={() => setResetOpen(false)}>{t.common.cancel}</button><button className="button primary" onClick={() => {
+          save(createDemo(locale))
           setQuery('')
           setResetOpen(false)
           location.hash = 'overview'
-        }}>Reset workspace</button></div>
+        }}>{t.settings.resetConfirm}</button></div>
       </div>
     </Modal>}
     {editor && <TicketEditor ticket={editor.ticket} tickets={data.tickets} assets={data.assets} close={() => setEditor(null)} save={saveTicket} workspace={employee ? { requester: 'Maya Reed', assignees: [] } : undefined} />}

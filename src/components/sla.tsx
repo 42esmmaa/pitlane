@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Badge } from './ui'
-import { dateLabel, type Ticket } from '../model'
+import type { Ticket } from '../model'
 import { ticketSla } from '../sla'
+import { dateTimeFormat, useI18n } from '../i18n'
 
 export function useSlaClock() {
   const [now, setNow] = useState(Date.now)
@@ -12,27 +13,27 @@ export function useSlaClock() {
   return now
 }
 
-const dateFormat = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } as const
-
 export function SlaDetails({ ticket, now }: { ticket: Ticket; now: number }) {
+  const { t, formatDate } = useI18n()
   const sla = ticketSla(ticket, now)
+  const text = t.serviceLevel
   return <section className="panel detail-section">
-    <h2>Service level <Badge>{sla.state}</Badge></h2>
+    <h2>{text.title} <Badge value={sla.state}>{t.sla[sla.state]}</Badge></h2>
     <dl className="detail-fields">
-      <div><dt>Response deadline</dt><dd>{dateLabel(new Date(sla.response.deadline).toISOString(), dateFormat)}</dd></div>
-      <div><dt>First response</dt><dd>{ticket.firstResponseAt ? dateLabel(ticket.firstResponseAt, dateFormat) : 'Awaiting public reply'}</dd></div>
-      <div><dt>Resolution deadline</dt><dd>{dateLabel(new Date(sla.resolution.deadline).toISOString(), dateFormat)}</dd></div>
-      <div><dt>Resolved at</dt><dd>{ticket.resolvedAt ? dateLabel(ticket.resolvedAt, dateFormat) : 'Awaiting resolution'}</dd></div>
+      <div><dt>{text.responseDeadline}</dt><dd>{formatDate(sla.response.deadline, dateTimeFormat)}</dd></div>
+      <div><dt>{text.firstResponse}</dt><dd>{ticket.firstResponseAt ? formatDate(ticket.firstResponseAt, dateTimeFormat) : text.awaitingReply}</dd></div>
+      <div><dt>{text.resolutionDeadline}</dt><dd>{formatDate(sla.resolution.deadline, dateTimeFormat)}</dd></div>
+      <div><dt>{text.resolvedAt}</dt><dd>{ticket.resolvedAt ? formatDate(ticket.resolvedAt, dateTimeFormat) : text.awaitingResolution}</dd></div>
     </dl>
     <ul className="sla-targets">
       {(['response', 'resolution'] as const).map(name => {
         const phase = sla[name]
         const minutes = Math.ceil(Math.abs(phase.remaining) / 60_000)
-        const duration = minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`
-        const detail = phase.doneAt ? (phase.remaining < 0 ? `${duration} late` : 'Recorded')
-          : ticket.resolvedAt ? 'No timestamp at closure'
-          : phase.remaining < 0 ? `${duration} overdue` : `${duration} remaining`
-        return <li key={name}><span>{name} · {detail}</span><Badge>{phase.state}</Badge></li>
+        const duration = text.duration(Math.floor(minutes / 60), minutes % 60)
+        const detail = phase.doneAt ? (phase.remaining < 0 ? text.late(duration) : text.recorded)
+          : ticket.resolvedAt ? text.noTimestamp
+          : phase.remaining < 0 ? text.overdue(duration) : text.remaining(duration)
+        return <li key={name}><span>{text[name]} · {detail}</span><Badge value={phase.state}>{t.sla[phase.state]}</Badge></li>
       })}
     </ul>
   </section>

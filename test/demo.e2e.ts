@@ -1,9 +1,17 @@
 import { expect, test } from '@playwright/test'
 
+// The UI follows navigator.language. Pin it so English labels and formats stay stable on every machine.
+test.use({ locale: 'en-US', timezoneId: 'Europe/Berlin' })
+
 test('Maya’s laptop, onboarding, queue, ticket history, and demo reset', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
+  await page.getByRole('link', { name: /Active SLA Breaches/ }).click()
+  await expect(page.getByLabel('Filter by SLA')).toHaveValue('Breached')
+  await expect(page.getByLabel('Filter by status')).toHaveValue('active')
+  await expect(page.getByRole('row').filter({ hasText: 'Endpoint protection alert' })).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: 'Shared drive unavailable' })).toHaveCount(0)
   const workspace = page.getByRole('navigation', { name: 'Workspace' })
   await workspace.getByRole('link', { name: 'Service Desk' }).click()
   const queues = page.getByRole('navigation', { name: 'Ticket queues' })
@@ -120,6 +128,25 @@ test('employee self-service, SLA, compliance, and asset lifecycle', async ({ pag
   await page.getByRole('button', { name: 'Send reply' }).click()
   await expect(page.getByText('The team is investigating.')).toBeVisible()
   await expect(page.getByText('Awaiting public reply')).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
+test('language switch to German translates labels and uses 24-hour times', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-03-10T15:30:00+01:00'))
+  await page.goto('/#service-desk/IT-1042')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('de')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  const nav = page.getByRole('navigation', { name: 'Arbeitsbereich' })
+  await expect(nav.getByRole('link', { name: 'Übersicht' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ticketverlauf' })).toBeVisible()
+  // IT-1042 was created one hour before the fixed clock: 14:30 in Berlin, without AM/PM.
+  const created = page.getByRole('list', { name: 'Ticketereignisse' }).getByRole('listitem').filter({ hasText: 'Ticket erstellt' })
+  await expect(created.locator('time')).toHaveText(/14:30/)
+  await expect(created.locator('time')).not.toHaveText(/AM|PM/)
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: 'Sprache' })).toHaveValue('de')
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })
